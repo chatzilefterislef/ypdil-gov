@@ -4,7 +4,10 @@
     {
       "name": "ypefthynes-diloseis",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["run.py", "--no-open"],
+      "runtimeArgs": [
+        "run.py",
+        "--no-open"
+      ],
       "port": 8020
     }
   ]

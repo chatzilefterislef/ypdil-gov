@@ -113,21 +113,59 @@
   .field-hint { font-size: 12px; color: var(--muted); margin: -2px 0 6px; }
   .autofilled { background: #fffbe6 !important; border-color: #e0b400 !important; }
   .dropzone {
-    display: block;
     border: 1.5px dashed var(--border);
     border-radius: 8px;
-    padding: 12px 14px;
     margin-bottom: 12px;
+  }
+  .dropzone.over { border-color: var(--accent); background: #f5f8ff; }
+  .dz-pick {
+    position: relative;
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 8px;
     cursor: pointer;
     font-weight: 500;
   }
-  .dropzone:hover, .dropzone.over { border-color: var(--accent); background: #f5f8ff; }
-  .dropzone input[type=file] { display: none; }
-  .dropzone small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
-  .dropzone .dz-status { display: block; font-size: 12px; margin-top: 6px; min-height: 14px; }
-  .dz-files { display: block; margin-top: 6px; font-size: 12px; font-weight: 400; color: #374151; word-break: break-all; }
-  .dz-files div::before { content: '\\1F4C4  '; }
-  .dz-files .nf { color: var(--error); }
+  .dz-pick:hover { background: #f5f8ff; }
+  .dz-pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* Αόρατο αλλά προσβάσιμο με Tab (Enter/Space ανοίγει την επιλογή αρχείων). */
+  .dz-pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .dz-pick small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .dz-add { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  .dropzone.full .dz-pick { cursor: default; }
+  .dropzone.full .dz-pick:hover { background: none; }
+  .dropzone.full .dz-add { color: var(--muted); font-weight: 500; }
+  .dz-files { list-style: none; margin: 0; padding: 0 14px; }
+  .dz-files li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid #eef0f3;
+    font-size: 12px;
+  }
+  .dz-num { flex: 0 0 auto; min-width: 1.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dz-text { flex: 1; min-width: 0; }
+  /* Το όνομα ΑΚΡΙΒΩΣ όπως είναι: χωρίς πρόθεμα/εικονίδιο, κρατά διπλά κενά, σπάει μόνο αν δε χωρά. */
+  .dz-name { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  .dz-info { display: block; color: var(--muted); }
+  .dz-info.nf { color: var(--error); }
+  button.dz-x {
+    flex: 0 0 auto;
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    padding: 2px 6px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    border-radius: 4px;
+  }
+  button.dz-x:hover, button.dz-x:focus-visible { background: #fee2e2; color: var(--error); }
+  .dz-note, .dz-status { display: block; font-size: 12px; padding: 0 14px 10px; }
+  .dz-files:not(:empty) + .dz-note, .dz-files:not(:empty) ~ .dz-status { padding-top: 6px; }
+  .dz-note { color: #b45309; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dz-note:empty, .dz-status:empty { display: none; }
   .dz-status.ok { color: var(--ok); } .dz-status.err { color: var(--error); }
   .owner-group {
     border-top: 1px dashed var(--border);
@@ -146,6 +184,14 @@
   <h1>Υπεύθυνες Δηλώσεις</h1>
   <p class="subtitle">Συμπλήρωσε τα στοιχεία μία φορά και κατέβασε όποιες δηλώσεις χρειάζεσαι.</p>
 
+  <div id="offline-state" class="card" style="display:none;">
+    <p class="error">
+      Η σελίδα δεν είναι συνδεδεμένη με την εφαρμογή, γι' αυτό δεν φαίνονται οι δηλώσεις και τα πεδία.
+      Άνοιξέ τη από τη διεύθυνση <a href="http://localhost:8020">http://localhost:8020</a>
+      (η εφαρμογή ξεκινά με <code>python3 run.py</code>).
+    </p>
+  </div>
+
   <div class="card" id="templates-card" style="display:none;">
     <h2>Ποιες δηλώσεις θέλεις</h2>
     <div class="checklist" id="templates-checklist"></div>
@@ -154,25 +200,35 @@
   <div class="card" id="autofill-card">
     <h2>Αυτόματη συμπλήρωση από έγγραφα</h2>
     <p class="hint">Ανέβασε έγγραφα/screenshots και η φόρμα γεμίζει μόνη της (τοπικό OCR, τίποτα δεν στέλνεται έξω). Μετά τα διορθώνεις όπου χρειάζεται.</p>
-    <label class="dropzone" data-kind="company">
-      Μητρώο επιχείρησης (Βεβαίωση myAADE)
-      <small>PDF ή screenshot (και πολλά αρχεία μαζί) · Επωνυμία, ΑΦΜ, νομική μορφή, διεύθυνση, εταίροι με ποσοστά</small>
-      <input type="file" accept="application/pdf,image/*" multiple>
+    <div class="dropzone" data-kind="company">
+      <label class="dz-pick">
+        Μητρώο επιχείρησης (Βεβαίωση myAADE)
+        <small>Έως 5 έγγραφα, PDF ή screenshot · Επωνυμία, ΑΦΜ, νομική μορφή, διεύθυνση, εταίροι με ποσοστά</small>
+        <input type="file" accept="application/pdf,image/*" multiple>
+        <span class="dz-add"></span>
+      </label>
+      <ol class="dz-files"></ol>
+      <span class="dz-note"></span>
       <span class="dz-status"></span>
-    </label>
-    <label class="dropzone" data-kind="person" data-target="manager">
-      Διαχειριστής (προσωπικά στοιχεία)
-      <small>PDF ή screenshot (και πολλά αρχεία μαζί) · Ονοματεπώνυμο, γονείς, γέννηση, ταυτότητα, διεύθυνση, τηλέφωνο, email</small>
-      <input type="file" accept="application/pdf,image/*" multiple>
+    </div>
+    <div class="dropzone" data-kind="person" data-target="manager">
+      <label class="dz-pick">
+        Διαχειριστής (προσωπικά στοιχεία)
+        <small>Έως 5 έγγραφα, PDF ή screenshot · Ονοματεπώνυμο, γονείς, γέννηση, ταυτότητα, διεύθυνση, τηλέφωνο, email</small>
+        <input type="file" accept="application/pdf,image/*" multiple>
+        <span class="dz-add"></span>
+      </label>
+      <ol class="dz-files"></ol>
+      <span class="dz-note"></span>
       <span class="dz-status"></span>
-    </label>
+    </div>
     <div class="owner-group" style="margin-top:6px">
       <div class="field">
         <label for="field-arithmos-dikaiouxwn">ΠΟΣΟΙ ΕΙΝΑΙ ΟΙ ΕΤΑΙΡΟΙ / ΠΡΑΓΜΑΤΙΚΟΙ ΔΙΚΑΙΟΥΧΟΙ;</label>
         <select id="field-arithmos-dikaiouxwn">
           <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
         </select>
-        <p class="field-hint">Ο διαχειριστής δεν είναι απαραίτητα και εταίρος. Το PDF του μητρώου με τον πίνακα «Μέλη/Εταίροι» γεμίζει όλους τους δικαιούχους με ποσοστά· εδώ μπορείς να ανεβάσεις πρόσθετο αρχείο ανά δικαιούχο.</p>
+        <p class="field-hint">Ο διαχειριστής δεν είναι απαραίτητα και εταίρος. Το PDF του μητρώου με τον πίνακα «Μέλη/Εταίροι» γεμίζει όλους τους δικαιούχους με ποσοστά· πιο κάτω ανεβάζεις έως 5 έγγραφα για κάθε δικαιούχο.</p>
       </div>
       <div id="owner-zones"></div>
     </div>
@@ -201,6 +257,7 @@
 
 <script>
 const STORAGE_KEY = 'ypefthynes_diloseis_values_v1';
+const COUNT_KEY = STORAGE_KEY + '_count';   // το «ΠΟΣΟΙ ΕΙΝΑΙ»: κρυφός δικαιούχος να μένει κρυφός και μετά από ανανέωση
 
 const templatesCard = document.getElementById('templates-card');
 const templatesChecklist = document.getElementById('templates-checklist');
@@ -234,8 +291,17 @@ function currentFormValues() {
 }
 
 async function init() {
-  const res = await fetch('/api/fields');
-  const data = await res.json();
+  let data;
+  try {
+    const res = await fetch('/api/fields');
+    if (!res.ok) throw new Error(res.status);
+    data = await res.json();
+  } catch {
+    // Η σελίδα άνοιξε σαν αρχείο (file://) ή ο server δεν τρέχει: χωρίς αυτό η φόρμα
+    // απλά δεν εμφανίζεται και ο χρήστης νομίζει ότι χάθηκαν οι δηλώσεις/τα πεδία.
+    document.getElementById('offline-state').style.display = 'block';
+    return;
+  }
 
   if (!data.templates.length) {
     emptyState.style.display = 'block';
@@ -291,12 +357,15 @@ async function init() {
         appendOwnerSections(card, ownerFieldsByN, stored);
       }
     }
-    // Το dropdown ξεκινά στον τελευταίο δικαιούχο που έχει αποθηκευμένα στοιχεία.
+    // Το dropdown ξεκινά όπου το είχε αφήσει ο χρήστης· αλλιώς στον τελευταίο δικαιούχο που
+    // έχει αποθηκευμένα στοιχεία.
     let initial = 1;
     for (let n = 6; n >= 1; n--) {
       if (ownerFieldsByN[n].some(f => stored[f.name])) { initial = n; break; }
     }
-    document.getElementById('field-arithmos-dikaiouxwn').value = String(initial);
+    let savedCount = 0;
+    try { savedCount = Number(localStorage.getItem(COUNT_KEY)) || 0; } catch {}
+    document.getElementById('field-arithmos-dikaiouxwn').value = String(savedCount >= 1 && savedCount <= 6 ? savedCount : initial);
     applyOwnerCount();
   }
   fieldsCard.style.display = 'block';
@@ -389,8 +458,7 @@ clearBtn.addEventListener('click', () => {
   });
   const count = document.getElementById('field-arithmos-dikaiouxwn');
   if (count) { count.value = '1'; count.dispatchEvent(new Event('change')); }
-  document.querySelectorAll('.dz-status').forEach(s => { s.textContent = ''; s.className = 'dz-status'; });
-  document.querySelectorAll('.dz-files').forEach(f => { f.innerHTML = ''; });
+  resetAllZones();   // αδειάζουν και οι λίστες εγγράφων (όσα διαβάζονται ακόμα αγνοούνται)
   statusEl.className = 'status ok';
   statusEl.textContent = 'Τα στοιχεία διαγράφηκαν.';
 });
@@ -406,8 +474,16 @@ fieldsCard.addEventListener('submit', async (e) => {
     return;
   }
 
-  const values = currentFormValues();
-  saveStoredValues(values);
+  const allValues = currentFormValues();
+  saveStoredValues(allValues);
+  // Δικαιούχοι πάνω από το «ΠΟΣΟΙ ΕΙΝΑΙ» δεν φαίνονται, άρα δεν μπαίνουν ούτε στις δηλώσεις
+  // (μένουν αποθηκευμένοι, αν ξανανέβει ο αριθμός).
+  const values = { ...allValues };
+  fieldsContainer.querySelectorAll('[data-owner-section]').forEach(sec => {
+    if (Number(sec.dataset.ownerSection) > Number(countSel.value)) {
+      sec.querySelectorAll('[name]').forEach(el => { values[el.name] = ''; });
+    }
+  });
 
   submitBtn.disabled = true;
   statusEl.className = 'status';
@@ -456,12 +532,50 @@ fieldsCard.addEventListener('submit', async (e) => {
 // ---------- Αυτόματη συμπλήρωση από έγγραφα (OCR) ----------
 const OWNER_FIELD_ORDER = ['onoma', 'eponymo', 'hmerominia_gennisis', 'ypikootita', 'xora_diamonis', 'afm', 'adt', 'ektasi_dikaiomatos'];
 const OWNER_PERSON_KEYS = ['onoma', 'eponymo', 'hmerominia_gennisis', 'ypikootita', 'afm', 'adt'];   // όσα δίνει ένα screenshot/PDF προσώπου
+const MEMBER_KEYS = ['onoma', 'eponymo', 'afm', 'ektasi_dikaiomatos'];   // όσα δίνει ο πίνακας «Μέλη/Εταίροι» του μητρώου
+const MAX_DOCS = 5;   // έγγραφα ανά σημείο: επιχείρηση, διαχειριστής, κάθε δικαιούχος
+const countSel = document.getElementById('field-arithmos-dikaiouxwn');
 
-async function extractFile(kind, file) {
+// Πώς δουλεύει:
+// - Κάθε σημείο κρατά τα έγγραφά του με τη σειρά που ανέβηκαν (zoneStates).
+// - Μετά από κάθε ανάγνωση ή ✕, το syncAll() υπολογίζει από την αρχή τι δίνουν ΟΛΑ τα έγγραφα
+//   (computeTargets): ίδια έγγραφα = ίδιο αποτέλεσμα, ανεξάρτητα από τη σειρά ανεβάσματος.
+// - Ο Ν-οστός εταίρος του μητρώου είναι πάντα ο Ν-οστός δικαιούχος. Βεβαίωση που ανέβηκε σε άλλη
+//   θέση μεταφέρεται στη θέση του εταίρου με το ίδιο ΑΦΜ/ονοματεπώνυμο (routeOwnerDocs).
+// - Τα πεδία που δείχνουν τιμή από έγγραφο είναι κίτρινα (auto) και ακολουθούν τα έγγραφα· όταν
+//   κανένα έγγραφο δεν τα δίνει πια, γυρίζουν σε ό,τι είχαν πριν (base: του χρήστη/αποθηκευμένο/κενό).
+// - Διόρθωση του χρήστη (fixes) δένεται με την τιμή του εγγράφου που διόρθωσε: όσο τα έγγραφα δίνουν
+//   εκείνη την τιμή, φαίνεται η διόρθωση. Άλλη τιμή γράφεται από πάνω ΜΟΝΟ από έγγραφο που μόλις
+//   διαβάστηκε -- ποτέ από ✕.
+const zoneStates = new Map();   // zone -> {docs: [{id, file, name, status, result, error, found, ctrl}], note}
+const auto = new Set();
+const base = {};
+const fixes = {};               // πεδίο -> {of: τιμή εγγράφου που διορθώθηκε (ή undefined), value}
+let lastTargets = {};
+const countState = { members: 0, before: null, setTo: null };
+let docSeq = 0;
+let ocrQueue = Promise.resolve();   // ένα έγγραφο τη φορά: το OCR βαραίνει τον υπολογιστή
+
+function stateOf(zone) {
+  if (!zoneStates.has(zone)) zoneStates.set(zone, { docs: [], note: '' });
+  return zoneStates.get(zone);
+}
+const companyZone = () => document.querySelector('.dropzone[data-kind=company]');
+const managerZone = () => document.querySelector('.dropzone[data-target=manager]');
+const ownerZone = n => document.querySelector(`.dropzone[data-owner-zone="${n}"]`);
+const doneDocs = zone => stateOf(zone).docs.filter(d => d.status === 'done');
+
+async function extractFile(kind, file, signal) {
   const fd = new FormData();
   fd.append('kind', kind);
   fd.append('file', file);
-  const res = await fetch('/api/extract', { method: 'POST', body: fd });
+  let res;
+  try {
+    res = await fetch('/api/extract', { method: 'POST', body: fd, signal });
+  } catch (err) {
+    if (signal && signal.aborted) throw err;
+    throw new Error('δεν απαντά η εφαρμογή (τρέχει το python3 run.py; είναι ανοιχτό το http://localhost:8020;)');
+  }
   if (!res.ok) {
     let msg = 'Σφάλμα';
     try { msg = (await res.json()).detail || msg; } catch {}
@@ -470,129 +584,434 @@ async function extractFile(kind, file) {
   return await res.json();   // {fields, members?}
 }
 
-function setField(name, value) {
-  const el = document.getElementById('field-' + name);
-  if (!el || el.tagName === 'SELECT' && !el.querySelector(`option[value="${CSS.escape(value)}"]`)) return false;
-  el.value = value;
-  el.classList.add('autofilled');
-  el.dispatchEvent(new Event('input', { bubbles: true }));
+function fieldEl(name) {
+  return document.getElementById('field-' + name);
+}
+
+// Η τιμή χωράει στο πεδίο (υπάρχει επιλογή στο select, έγκυρη ημερομηνία/αριθμός).
+function canSet(name, value) {
+  const el = fieldEl(name);
+  if (!el || !value) return false;
+  if (el.tagName === 'SELECT') return !!el.querySelector(`option[value="${CSS.escape(value)}"]`);
+  if (el.type === 'date' || el.type === 'number') {
+    const probe = document.createElement('input');
+    probe.type = el.type;
+    probe.value = value;
+    return probe.value !== '';
+  }
   return true;
 }
 
-function applyFields(fields, owner = 0, keys = null) {
-  let n = 0;
-  for (const [k, v] of Object.entries(fields)) {
-    if (!v || (keys && !keys.includes(k))) continue;
-    if (setField(owner ? `${k}_${owner}` : k, v)) n++;
+function writeField(name, value, yellow) {
+  const el = fieldEl(name);
+  el.value = value;
+  el.classList.toggle('autofilled', yellow);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+const digits = s => String(s || '').replace(/\D/g, '');
+// Ονοματεπώνυμο ως σύνολο λέξεων χωρίς τόνους (το μητρώο γράφει «ΕΠΩΝΥΜΟ ΟΝΟΜΑ», η βεβαίωση χωριστά).
+const nameKey = p => String(`${p.eponymo || ''} ${p.onoma || ''}`).normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toUpperCase().split(/[^0-9A-ZΑ-Ω]+/).filter(Boolean).sort().join(' ');
+const personKey = p => digits(p.afm) ? 'afm:' + digits(p.afm) : (nameKey(p) ? 'name:' + nameKey(p) : '');
+
+// Οι εταίροι όλων των εγγράφων του μητρώου, μία φορά ο καθένας, με τη σειρά που πρωτοεμφανίζονται.
+function registryMembers() {
+  const out = [], seen = new Map();
+  for (const doc of doneDocs(companyZone())) {
+    for (const m of doc.result.members || []) {
+      const key = personKey(m);
+      const prev = key && seen.get(key);
+      if (prev) { for (const k of MEMBER_KEYS) if (!prev[k] && m[k]) prev[k] = m[k]; continue; }
+      const copy = { ...m };
+      out.push(copy);
+      if (key) seen.set(key, copy);
+    }
   }
+  return out.slice(0, 6);
+}
+
+function memberIndexFor(person, members) {
+  const afm = digits(person.afm);
+  if (afm) {
+    const i = members.findIndex(m => digits(m.afm) === afm);
+    if (i >= 0) return i;
+  }
+  const key = nameKey(person);
+  return key ? members.findIndex(m => nameKey(m) === key) : -1;
+}
+
+// Βεβαίωση δικαιούχου σε λάθος θέση πάει στη θέση του εταίρου της στο μητρώο· βεβαίωση προσώπου που
+// ΔΕΝ είναι εταίρος, αν πιάνει θέση εταίρου, πάει στην πρώτη ελεύθερη θέση μετά τους εταίρους.
+// Έτσι μια θέση δεν ανακατεύει ποτέ τα στοιχεία δύο προσώπων.
+function routeOwnerDocs() {
+  const members = registryMembers();
+  if (!members.length) return;
+  for (let n = 1; n <= 6; n++) {
+    const src = stateOf(ownerZone(n));
+    for (const doc of doneDocs(ownerZone(n))) {
+      const person = doc.result.fields || {};
+      const i = memberIndexFor(person, members);
+      let dest = i >= 0 ? i + 1 : 0;
+      if (i < 0 && personKey(person) && n <= members.length) {
+        for (let s = members.length + 1; s <= 6 && !dest; s++) {
+          const others = doneDocs(ownerZone(s)).filter(d => d !== doc);
+          if (!stateOf(ownerZone(s)).docs.length || others.every(d => personKey(d.result.fields || {}) === personKey(person))) dest = s;
+        }
+      }
+      if (!dest || dest === n) continue;
+      const dst = stateOf(ownerZone(dest));
+      if (dst.docs.length >= MAX_DOCS) continue;
+      src.docs.splice(src.docs.indexOf(doc), 1);
+      dst.docs.push(doc);
+      const why = i >= 0 ? `ταιριάζει με τον ${dest}ο εταίρο του μητρώου` : 'το πρόσωπο δεν είναι εταίρος στο μητρώο';
+      src.note = `Το «${doc.name}» μεταφέρθηκε στον ${dest}ο δικαιούχο (${why}).`;
+      dst.note = `Το «${doc.name}» ήρθε εδώ από τον ${n}ο δικαιούχο (${why}).`;
+      if (dest > Number(countSel.value)) countSel.value = String(dest);
+    }
+  }
+}
+
+// Τι δίνουν τώρα όλα τα έγγραφα: {πεδίο: τιμή} και από ποιο σημείο ήρθε το καθένα.
+// Ανά πεδίο κερδίζει το πρώτο έγγραφο της λίστας· για τους δικαιούχους τα δικά τους έγγραφα
+// προηγούνται του μητρώου (το ποσοστό το δίνει μόνο το μητρώο).
+function computeTargets() {
+  const targets = {}, src = new Map();
+  const put = (name, value, zone) => {
+    value = String(value ?? '');
+    if (name in targets || !canSet(name, value)) return false;
+    targets[name] = value;
+    src.set(name, zone);
+    return true;
+  };
+  const countable = (name, value) => canSet(name, String(value ?? ''));
+  const members = registryMembers();
+  const memberSlot = new Map(members.map((m, i) => [personKey(m) || m, i + 1]));
+
+  for (const zone of [companyZone(), managerZone()]) {
+    for (const doc of doneDocs(zone)) {
+      const fields = Object.entries(doc.result.fields || {});
+      doc.found = fields.filter(([k, v]) => countable(k, v)).length;
+      for (const m of zone === companyZone() ? doc.result.members || [] : []) {
+        const slot = memberSlot.get(personKey(m) || m);
+        if (slot) doc.found += MEMBER_KEYS.filter(k => countable(`${k}_${slot}`, m[k])).length;
+      }
+      for (const [k, v] of fields) put(k, v, zone);
+    }
+  }
+  for (let n = 1; n <= 6; n++) {
+    const zone = ownerZone(n);
+    for (const doc of doneDocs(zone)) {
+      const f = doc.result.fields || {};
+      doc.found = OWNER_PERSON_KEYS.filter(k => countable(`${k}_${n}`, f[k])).length;
+      for (const k of OWNER_PERSON_KEYS) put(`${k}_${n}`, f[k], zone);
+    }
+    const m = members[n - 1];
+    if (m) for (const k of MEMBER_KEYS) put(`${k}_${n}`, m[k], companyZone());
+  }
+  return { targets, src };
+}
+
+let lastSrc = new Map();
+
+// fresh = μόλις διαβάστηκε νέο έγγραφο: όσα πεδία άλλαξαν εξαιτίας του γράφονται και πάνω σε τιμή
+// του χρήστη (η παλιά τιμή μένει στο base / στη διόρθωση και επανέρχεται με το ✕).
+function syncAll(fresh = false) {
+  routeOwnerDocs();
+  const { targets, src } = computeTargets();
+  for (const name of new Set([...Object.keys(targets), ...auto])) {
+    const t = targets[name];
+    const el = fieldEl(name);
+    const fix = fixes[name];
+    if (!el) continue;
+    if (t === undefined) {   // κανένα έγγραφο δεν το δίνει πια
+      if (auto.has(name)) { writeField(name, base[name] ?? (el.dataset.default || ''), false); auto.delete(name); delete base[name]; }
+      continue;
+    }
+    if (fix && fix.of === t) {   // ισχύει η διόρθωση του χρήστη γι' αυτή την τιμή
+      if (auto.has(name) || el.value !== fix.value) writeField(name, fix.value, false);
+      auto.delete(name);
+      continue;
+    }
+    if (auto.has(name)) {
+      if (el.value !== t) writeField(name, t, true);
+      continue;
+    }
+    const changedNow = fresh && t !== lastTargets[name];
+    if (changedNow || (!fix && el.value === (el.dataset.default || ''))) {
+      base[name] = el.value;
+      auto.add(name);
+      writeField(name, t, true);
+    }
+  }
+  lastTargets = targets;
+  lastSrc = src;
+  syncOwnerCount();
+  for (const zone of zoneStates.keys()) renderZone(zone);
+}
+
+function highestOwnerZoneWithDocs() {
+  let n = 0;
+  for (let i = 1; i <= 6; i++) if (stateOf(ownerZone(i)).docs.length) n = i;
   return n;
 }
 
+function highestOwnerSectionWithValues() {
+  let n = 0;
+  document.querySelectorAll('[data-owner-section]').forEach(sec => {
+    const used = Array.from(sec.querySelectorAll('[name]')).some(el => el.value !== (el.dataset.default || ''));
+    if (used) n = Math.max(n, Number(sec.dataset.ownerSection));
+  });
+  return n;
+}
+
+function saveCount() {
+  try { localStorage.setItem(COUNT_KEY, countSel.value); } catch {}
+}
+
 function applyOwnerCount() {
-  const n = Number(document.getElementById('field-arithmos-dikaiouxwn').value);
+  const n = Number(countSel.value);
   document.querySelectorAll('[data-owner-section], [data-owner-zone]').forEach(el => {
     el.style.display = Number(el.dataset.ownerSection || el.dataset.ownerZone) <= n ? 'block' : 'none';
   });
 }
 
-function setOwnerCount(count) {
-  const sel = document.getElementById('field-arithmos-dikaiouxwn');
-  if (Number(sel.value) < count) sel.value = String(Math.min(count, 6));
+// Το μητρώο ανεβάζει το «ΠΟΣΟΙ ΕΙΝΑΙ» όταν φέρνει περισσότερους εταίρους απ' ό,τι πριν. Όταν φεύγει
+// (και ο χρήστης δεν άλλαξε το dropdown στο μεταξύ) το κατεβάζει πίσω -- όχι όμως κάτω από ό,τι είχε
+// διαλέξει ο χρήστης, από δικαιούχο με έγγραφα ή από δικαιούχο που έχει ακόμα στοιχεία.
+function syncOwnerCount() {
+  const members = registryMembers().length;
+  const cur = Number(countSel.value);
+  if (members > countState.members && members > cur) {
+    if (countState.setTo === null || cur !== countState.setTo) countState.before = cur;
+    countSel.value = String(members);
+    countState.setTo = members;
+  } else if (members < countState.members && countState.setTo !== null && cur === countState.setTo) {
+    const keep = Math.max(members, countState.before, highestOwnerZoneWithDocs(), highestOwnerSectionWithValues(), 1);
+    if (keep < cur) countSel.value = String(keep);
+    const now = Number(countSel.value);
+    if (now > countState.before) countState.setTo = now;
+    else countState.before = countState.setTo = null;
+  }
+  countState.members = members;
   applyOwnerCount();
+  saveCount();
 }
 
-function fillOwnersFromMembers(members) {
-  let total = 0;
-  members.slice(0, 6).forEach((m, i) => {
-    total += applyFields(m, i + 1, ['onoma', 'eponymo', 'afm', 'ektasi_dikaiomatos']);
-  });
-  setOwnerCount(members.length);
-  return total;
+function sameFile(a, b) {
+  return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 }
 
-async function handleZone(zone, files) {
-  const status = zone.querySelector('.dz-status');
-  const list = zone.querySelector('.dz-files');
-  const kind = zone.dataset.kind;
-  const owner = Number(zone.dataset.ownerZone || 0);
-  files = Array.from(files).slice(0, 5);
-  if (!files.length) return;
-  list.innerHTML = files.map(f => `<div>${escapeHtml(f.name)}</div>`).join('');   // φαίνονται αμέσως
-  status.className = 'dz-status';
-  status.textContent = 'Διαβάζω... (την πρώτη φορά θέλει λίγα δευτερόλεπτα παραπάνω)';
+function addFiles(zone, files) {
+  const st = stateOf(zone);
+  const dupes = [], over = [];
+  for (const file of Array.from(files)) {
+    if (st.docs.some(d => sameFile(d.file, file))) { dupes.push(file.name); continue; }
+    if (st.docs.length >= MAX_DOCS) { over.push(file.name); continue; }
+    const doc = { id: ++docSeq, file, name: file.name, status: 'queued', result: null, error: '', found: 0, ctrl: null };
+    st.docs.push(doc);
+    ocrQueue = ocrQueue.then(() => readDoc(doc)).catch(err => console.error(err));
+  }
+  const quote = names => names.map(n => `«${n}»`).join(', ');
+  const notes = [];
+  if (dupes.length) notes.push(`Υπάρχει ήδη στη λίστα: ${quote(dupes)}.`);
+  if (over.length) notes.push(`Έως ${MAX_DOCS} έγγραφα εδώ — δεν προστέθηκε: ${quote(over)}. Αφαίρεσε κάποιο με το ✕ για να μπει άλλο.`);
+  st.note = notes.join(' ');
+  renderZone(zone);
+}
+
+function zoneOf(doc) {
+  for (const [zone, st] of zoneStates) if (st.docs.includes(doc)) return zone;
+  return null;
+}
+
+async function readDoc(doc) {
+  const zone = zoneOf(doc);
+  if (!zone) return;   // αφαιρέθηκε όσο περίμενε τη σειρά του
+  doc.status = 'reading';
+  doc.ctrl = new AbortController();
+  renderZone(zone);
   try {
-    let total = 0;
-    const seen = new Set();   // πολλά αρχεία για το ίδιο πρόσωπο/επιχείρηση: κερδίζει η πρώτη τιμή
-    const lines = [];
-    for (const file of files) {
-      let count = 0;
-      try {
-        const res = await extractFile(kind, file);
-        const fresh = Object.fromEntries(Object.entries(res.fields).filter(([k]) => !seen.has(k)));
-        Object.keys(fresh).forEach(k => seen.add(k));
-        if (owner) {
-          count += applyFields(fresh, owner, OWNER_PERSON_KEYS);
-        } else {
-          count += applyFields(fresh);
-          if (kind === 'company' && (res.members || []).length) count += fillOwnersFromMembers(res.members);
-        }
-        lines.push(`<div${count ? '' : ' class="nf"'}>${escapeHtml(file.name)} — ${count ? count + ' πεδία' : 'δεν βρέθηκαν στοιχεία'}</div>`);
-      } catch (err) {
-        lines.push(`<div class="nf">${escapeHtml(file.name)} — σφάλμα: ${escapeHtml(err.message)}</div>`);
-      }
-      total += count;
-    }
-    list.innerHTML = lines.join('');
-    status.className = total ? 'dz-status ok' : 'dz-status err';
-    status.textContent = total
-      ? `Συμπληρώθηκαν ${total} πεδία (κίτρινα) -- έλεγξέ τα.`
-      : 'Δεν βρήκα στοιχεία. Είναι το σωστό είδος εγγράφου για αυτό το σημείο;';
+    doc.result = await extractFile(zone.dataset.kind, doc.file, doc.ctrl.signal);
+    doc.status = 'done';
   } catch (err) {
+    doc.status = 'error';
+    doc.error = err.message;
+  }
+  doc.ctrl = null;
+  if (zoneOf(doc)) syncAll(true);   // αλλιώς αφαιρέθηκε όσο διαβαζόταν
+}
+
+function removeDoc(id) {
+  for (const [zone, st] of zoneStates) {
+    const idx = st.docs.findIndex(d => d.id === id);
+    if (idx < 0) continue;
+    const [doc] = st.docs.splice(idx, 1);
+    if (doc.ctrl) doc.ctrl.abort();   // να μην περιμένουν τα επόμενα ένα έγγραφο που σβήστηκε
+    for (const s of zoneStates.values()) s.note = '';
+    syncAll();
+    const xs = zone.querySelectorAll('.dz-x');   // η εστίαση πάει στο επόμενο ✕ (για πληκτρολόγιο)
+    (xs[idx] || xs[idx - 1] || zone.querySelector('input[type=file]')).focus();
+    return;
+  }
+}
+
+function resetAllZones() {
+  for (const [zone, st] of zoneStates) {
+    st.docs.forEach(d => { if (d.ctrl) d.ctrl.abort(); });
+    st.docs = [];
+    st.note = '';
+    renderZone(zone);
+  }
+  auto.clear();
+  for (const obj of [base, fixes]) for (const k of Object.keys(obj)) delete obj[k];
+  lastTargets = {};
+  lastSrc = new Map();
+  Object.assign(countState, { members: 0, before: null, setTo: null });
+}
+
+function docInfo(doc) {
+  if (doc.status === 'queued') return ['σε αναμονή…', ''];
+  if (doc.status === 'reading') return ['διαβάζω…', ''];
+  if (doc.status === 'error') return ['σφάλμα: ' + doc.error, 'nf'];
+  return doc.found ? [`${doc.found} πεδία`, ''] : ['δεν βρέθηκαν στοιχεία', 'nf'];
+}
+
+function buildDocRow(doc) {
+  const li = document.createElement('li');
+  li.dataset.id = doc.id;
+  li.innerHTML = '<span class="dz-num"></span>'
+    + '<span class="dz-text"><span class="dz-name"></span><span class="dz-info"></span></span>'
+    + '<button type="button" class="dz-x" title="Αφαίρεση εγγράφου">✕</button>';
+  li.querySelector('.dz-name').textContent = doc.name;   // ακριβώς όπως είναι το όνομα του αρχείου
+  const x = li.querySelector('.dz-x');
+  x.setAttribute('aria-label', `Αφαίρεση: ${doc.name}`);
+  // Το 2ο κλικ ενός διπλού κλικ δεν πρέπει να σβήσει και το έγγραφο που ανέβηκε στη θέση του.
+  x.addEventListener('click', e => { if (e.detail <= 1) removeDoc(doc.id); });
+  return li;
+}
+
+// Η λίστα ενημερώνεται επί τόπου (όχι ξαναχτίσιμο), ώστε ένα ✕ που πατιέται ή έχει την εστίαση
+// να μη χάνεται όταν τελειώνει η ανάγνωση κάποιου άλλου εγγράφου.
+function renderZone(zone) {
+  const st = stateOf(zone);
+  const list = zone.querySelector('.dz-files');
+  const ids = new Set(st.docs.map(d => String(d.id)));
+  for (const li of Array.from(list.children)) if (!ids.has(li.dataset.id)) li.remove();
+  st.docs.forEach((doc, i) => {
+    let li = list.querySelector(`li[data-id="${doc.id}"]`);
+    if (!li) list.append(li = buildDocRow(doc));
+    li.querySelector('.dz-num').textContent = `${i + 1}.`;
+    const [infoText, infoClass] = docInfo(doc);
+    const info = li.querySelector('.dz-info');
+    info.className = 'dz-info' + (infoClass ? ' ' + infoClass : '');
+    info.textContent = infoText;
+  });
+
+  const full = st.docs.length >= MAX_DOCS;
+  const input = zone.querySelector('input[type=file]');
+  if (full && document.activeElement === input) list.querySelector('li:last-child .dz-x').focus();
+  input.disabled = full;
+  zone.classList.toggle('full', full);
+  zone.querySelector('.dz-add').textContent = full
+    ? `Έφτασες τα ${MAX_DOCS} έγγραφα — αφαίρεσε ένα (✕) για να προσθέσεις άλλο.`
+    : st.docs.length
+      ? `+ Πρόσθεσε κι άλλο έγγραφο (${st.docs.length}/${MAX_DOCS})`
+      : `+ Επίλεξε αρχεία ή σύρε τα εδώ (έως ${MAX_DOCS})`;
+  zone.querySelector('.dz-note').textContent = st.note;
+
+  const status = zone.querySelector('.dz-status');
+  const pending = st.docs.some(d => d.status === 'queued' || d.status === 'reading');
+  let total = 0;
+  for (const z of lastSrc.values()) if (z === zone) total++;
+  if (pending) {
+    status.className = 'dz-status';
+    status.textContent = 'Διαβάζω... (την πρώτη φορά θέλει λίγα δευτερόλεπτα παραπάνω)';
+  } else if (!st.docs.length) {
+    status.className = 'dz-status';
+    status.textContent = '';
+  } else if (total) {
+    status.className = 'dz-status ok';
+    status.textContent = `Συμπληρώθηκαν ${total} πεδία (κίτρινα) — έλεγξέ τα.`;
+  } else if (st.docs.every(d => d.status === 'error')) {
     status.className = 'dz-status err';
-    status.textContent = 'Σφάλμα: ' + err.message;
+    status.textContent = 'Δεν διαβάστηκε κανένα έγγραφο — δες το σφάλμα κάτω από το όνομα του αρχείου.';
+  } else {
+    status.className = 'dz-status err';
+    status.textContent = 'Δεν βρήκα στοιχεία. Είναι το σωστό είδος εγγράφου για αυτό το σημείο;';
   }
 }
 
 function wireZone(zone) {
-  if (!zone.querySelector('.dz-files')) {
-    const f = document.createElement('span');
-    f.className = 'dz-files';
-    zone.querySelector('.dz-status').before(f);
-  }
+  stateOf(zone);
   const input = zone.querySelector('input[type=file]');
-  input.addEventListener('change', () => { handleZone(zone, input.files); input.value = ''; });
-  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
-  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  input.addEventListener('change', () => { addFiles(zone, input.files); input.value = ''; });
+  // Διπλό κλικ που καταλήγει εδώ επειδή η λίστα από πάνω μίκρυνε: να μην ανοίξει επιλογή αρχείων.
+  zone.querySelector('.dz-pick').addEventListener('click', e => { if (e.detail > 1) e.preventDefault(); });
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    zone.classList.add('over');
+  });
+  zone.addEventListener('dragleave', e => {
+    if (!zone.contains(e.relatedTarget)) zone.classList.remove('over');
+  });
   zone.addEventListener('drop', e => {
     e.preventDefault();
     zone.classList.remove('over');
-    handleZone(zone, e.dataTransfer.files);
+    addFiles(zone, e.dataTransfer.files);
+  });
+  renderZone(zone);
+}
+
+// Αρχείο που πέφτει δίπλα από τα σημεία ανεβάσματος δεν πρέπει να ανοίγει στη θέση της
+// σελίδας (θα χάνονταν οι λίστες εγγράφων).
+for (const type of ['dragover', 'drop']) {
+  window.addEventListener(type, e => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files') && !e.target.closest?.('.dropzone')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'none';
+    }
   });
 }
 
 // Ένα σημείο ανεβάσματος ανά δικαιούχο (εμφανίζονται ανάλογα με το dropdown).
 const ownerZones = document.getElementById('owner-zones');
 for (let n = 1; n <= 6; n++) {
-  const zone = document.createElement('label');
+  const zone = document.createElement('div');
   zone.className = 'dropzone';
   zone.dataset.kind = 'person';
   zone.dataset.ownerZone = n;
-  zone.innerHTML = `${n}ος δικαιούχος (προσωπικά στοιχεία)
-    <small>PDF ή screenshot (Βεβαίωση Βασικών Στοιχείων Φυσικού Προσώπου ή φόρμα gov.gr) · Όνομα, επώνυμο, γέννηση, υπηκοότητα, ΑΦΜ, ταυτότητα. Το ποσοστό έρχεται από το μητρώο ή το βάζεις εσύ.</small>
-    <input type="file" accept="application/pdf,image/*" multiple>
+  zone.innerHTML = `
+    <label class="dz-pick">
+      ${n}ος δικαιούχος (προσωπικά στοιχεία)
+      <small>Έως 5 έγγραφα, PDF ή screenshot (Βεβαίωση Βασικών Στοιχείων Φυσικού Προσώπου ή φόρμα gov.gr) · Όνομα, επώνυμο, γέννηση, υπηκοότητα, ΑΦΜ, ταυτότητα. Το ποσοστό έρχεται από το μητρώο ή το βάζεις εσύ.</small>
+      <input type="file" accept="application/pdf,image/*" multiple>
+      <span class="dz-add"></span>
+    </label>
+    <ol class="dz-files"></ol>
+    <span class="dz-note"></span>
     <span class="dz-status"></span>`;
   ownerZones.appendChild(zone);
 }
-document.getElementById('field-arithmos-dikaiouxwn').addEventListener('change', applyOwnerCount);
+countSel.addEventListener('change', () => { applyOwnerCount(); saveCount(); });
 document.querySelectorAll('.dropzone').forEach(wireZone);
 applyOwnerCount();
 
-// Το κίτρινο φεύγει όταν ο χρήστης διορθώσει το πεδίο.
+// Ό,τι πειράζει ο χρήστης γίνεται δικό του: φεύγει το κίτρινο και η διόρθωση κρατιέται για την τιμή
+// του εγγράφου που διόρθωσε (αν ένα ✕ ξαναφέρει εκείνη την τιμή, ξαναμπαίνει η διόρθωση).
 fieldsContainer.addEventListener('input', e => {
-  if (e.isTrusted) e.target.classList.remove('autofilled');
+  if (!e.isTrusted || !e.target.name) return;
+  const name = e.target.name;
+  e.target.classList.remove('autofilled');
+  auto.delete(name);
+  fixes[name] = { of: lastTargets[name], value: e.target.value };
 });
 
-init();
+// Αρχεία που διαβάστηκαν πριν φορτώσουν τα πεδία της φόρμας εφαρμόζονται τώρα.
+init().then(() => {
+  if ([...zoneStates.values()].some(st => st.docs.length)) syncAll(true);
+});
 </script>
 </body>
 </html>
